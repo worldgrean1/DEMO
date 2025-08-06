@@ -217,20 +217,35 @@ class ThemeUpdater {
     }
 
     try {
+      console.log('ThemeUpdater: Updating Fleet Telemetrics colors...');
+      
       // Update all active scenes
       Object.values(this.gl.world.scenes).forEach(scene => {
-        if (scene && scene.particles && scene.particles.fleetTelematicsParticles) {
-          this.updateFleetTelematicsParticleColors(scene.particles.fleetTelematicsParticles);
+        if (scene && scene.particles) {
+          // Handle both old and new particle systems
+          if (scene.particles.fleetTelematicsParticles) {
+            this.updateFleetTelematicsParticleColors(scene.particles.fleetTelematicsParticles);
+          }
+          if (scene.particles.textElements) {
+            this.updateFleetTelematicsParticleColors(scene.particles);
+          }
         }
       });
 
       // Update active scene specifically
       if (this.gl.world.activeScenes && this.gl.world.activeScenes.current) {
         const currentScene = this.gl.world.activeScenes.current;
-        if (currentScene.particles && currentScene.particles.fleetTelematicsParticles) {
-          this.updateFleetTelematicsParticleColors(currentScene.particles.fleetTelematicsParticles);
+        if (currentScene.particles) {
+          if (currentScene.particles.fleetTelematicsParticles) {
+            this.updateFleetTelematicsParticleColors(currentScene.particles.fleetTelematicsParticles);
+          }
+          if (currentScene.particles.textElements) {
+            this.updateFleetTelematicsParticleColors(currentScene.particles);
+          }
         }
       }
+      
+      console.log('ThemeUpdater: Fleet Telemetrics colors updated successfully');
     } catch (error) {
       console.error('ThemeUpdater: Error updating Fleet Telemetrics colors', error);
     }
@@ -240,7 +255,17 @@ class ThemeUpdater {
    * Update individual Fleet Telemetrics particle system colors
    */
   updateFleetTelematicsParticleColors(fleetTelematicsParticles) {
-    if (!fleetTelematicsParticles || !fleetTelematicsParticles.textElements) {
+    if (!fleetTelematicsParticles) {
+      return;
+    }
+    
+    // Handle both old and new particle systems
+    const textElements = fleetTelematicsParticles.textElements || 
+                        fleetTelematicsParticles.activeElements?.map(obj => obj.mesh) || 
+                        [];
+    
+    if (textElements.length === 0) {
+      console.warn('ThemeUpdater: No text elements found in Fleet Telemetrics particles');
       return;
     }
 
@@ -254,8 +279,9 @@ class ThemeUpdater {
     root.style.setProperty('--fleet-particle-border', this.colors.fresnelColor ? `${this.colors.fresnelColor}33` : 'rgba(96, 178, 255, 0.3)');
 
     // Update individual text elements
-    fleetTelematicsParticles.textElements.forEach(mesh => {
-      const element = mesh.userData.element;
+    textElements.forEach(item => {
+      // Handle different data structures
+      const element = item.userData?.element || item.element;
       if (element) {
         // Apply theme-based colors
         element.style.color = this.colors.fresnelColor || '#60b2ff';
@@ -267,6 +293,8 @@ class ThemeUpdater {
         element.style.background = `${bgColor}dd`; // Add alpha
       }
     });
+    
+    console.log('ThemeUpdater: Updated', textElements.length, 'Fleet Telemetrics elements');
   }
 
   /**

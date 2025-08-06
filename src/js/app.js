@@ -21,6 +21,10 @@ import Gl from './gl/Gl'
 import ScrollController from './modules/ScrollController'
 import Loader from './modules/loader'
 import { initThemeSystem, connectThemeUpdaterToGL } from './theme'
+import { errorBoundary } from './utils/ErrorBoundary'
+import { performanceMonitor } from './utils/PerformanceMonitor'
+import { accessibilityManager } from './utils/AccessibilityManager'
+import { lazyLoader } from './utils/LazyLoader'
 
 /** you might want to activate it only towards the end of the project? */
 history.scrollRestoration = 'manual'
@@ -47,6 +51,15 @@ export class App {
         this.urlParams = new URLSearchParams(window.location.search)
         this.isDebug = this.urlParams.has('debug')
 
+        // Initialize error handling and performance monitoring
+        console.log('App: Initializing error handling and performance monitoring...')
+        
+        // Preload critical modules
+        try {
+            await lazyLoader.preloadCriticalModules()
+        } catch (error) {
+            console.warn('Failed to preload critical modules:', error)
+        }
         /* 
           Promises Init
         */
@@ -62,6 +75,9 @@ export class App {
 
         // Initialize theme system first
         initThemeSystem(null);
+        
+        // Add accessibility skip link
+        accessibilityManager.addSkipLink();
         
         // Check if we're on the settings page
         const path = window.location.pathname;
@@ -143,6 +159,11 @@ export class App {
         // Make GL instance available globally for theme updater
         window.App.gl = this.gl;
         
+        // Connect performance monitoring to GL
+        if (performanceMonitor) {
+            performanceMonitor.gl = this.gl;
+        }
+        
         // Initialize theme system with GL instance
         connectThemeUpdaterToGL(this.gl);
 
@@ -174,7 +195,65 @@ export class App {
     }
 
     static initFallback() {
-        console.log('WebGL not supported')
+        console.log('WebGL not supported, initializing fallback mode')
+        
+        // Show fallback message to user
+        const fallbackMessage = document.createElement('div')
+        fallbackMessage.className = 'webgl-fallback'
+        fallbackMessage.innerHTML = `
+            <div class="webgl-fallback__content">
+                <h2>WebGL Not Supported</h2>
+                <p>Your browser doesn't support WebGL, which is required for the 3D experience.</p>
+                <p>Please try updating your browser or using a different one.</p>
+                <a href="https://get.webgl.org/" target="_blank" rel="noopener">Learn more about WebGL</a>
+            </div>
+        `
+        
+        // Add fallback styles
+        const style = document.createElement('style')
+        style.textContent = `
+            .webgl-fallback {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: var(--color-background, #050D15);
+                color: var(--color-text, #ffffff);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10000;
+            }
+            
+            .webgl-fallback__content {
+                text-align: center;
+                max-width: 500px;
+                padding: 2rem;
+            }
+            
+            .webgl-fallback__content h2 {
+                margin-bottom: 1rem;
+                font-size: 2rem;
+            }
+            
+            .webgl-fallback__content p {
+                margin-bottom: 1rem;
+                line-height: 1.6;
+            }
+            
+            .webgl-fallback__content a {
+                color: var(--color-accent, #41a5ff);
+                text-decoration: underline;
+            }
+        `
+        
+        document.head.appendChild(style)
+        document.body.appendChild(fallbackMessage)
+        
+        // Initialize basic functionality without WebGL
+        this.setLoadedClasses()
+        document.documentElement.classList.add('is-ready')
     }
 
     static setLoadedClasses() {
